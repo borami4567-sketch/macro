@@ -37,7 +37,7 @@ import java.net.URL;
 
 public class MainActivity extends Activity {
 
-    private static final String GITHUB_API_LATEST = "https://github.com/macro/releases";
+    private static final String GITHUB_API_LATEST = "https://api.github.com/repos/borami4567-sketch/macro/releases";
     private static final String CHANNEL_ID = "macro_update_channel";
     private long downloadId = -1L;
 
