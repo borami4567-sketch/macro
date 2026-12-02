@@ -242,4 +242,68 @@ public class MainActivity extends Activity {
         android.app.Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 ? new android.app.Notification.Builder(this, CHANNEL_ID)
                 : new android.app.Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("매크로 앱 새 버전 출시 (" + versionTag + ")")
+                .setContentText("터치하여 최신 버전으로 바로 업데이트하세요.")
+                .setContentIntent(pi)
+                .setAutoCancel(true);
+
+        nm.notify(1001, builder.build());
+    }
+
+    private void showUpdateDialog(String versionTag, String apkUrl) {
+        new AlertDialog.Builder(this)
+                .setTitle("새 버전 업데이트 (" + versionTag + ")")
+                .setMessage("새로운 기능이 반영된 버전이 있습니다.\n지금 바로 다운로드하여 업데이트할까요?")
+                .setPositiveButton("지금 업데이트", (dialog, which) -> startApkDownload(apkUrl))
+                .setNegativeButton("나중에", null)
+                .show();
+    }
+
+    private void startApkDownload(String apkUrl) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                Toast.makeText(this, "앱 업데이트를 위해 '출처를 알 수 없는 앱 설치'를 허용해 주세요.", Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                return;
+            }
+        }
+
+        Toast.makeText(this, "업데이트 파일 다운로드 시작...", Toast.LENGTH_SHORT).show();
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(apkUrl));
+        request.setTitle("매크로 앱 업데이트 다운로드");
+        request.setDescription("새 버전을 다운로드하는 중입니다...");
+        request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "macro_update.apk");
+
+        DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+        downloadId = manager.enqueue(request);
+    }
+
+    private final BroadcastReceiver onDownloadComplete = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+            if (downloadId == id) {
+                DownloadManager manager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                Uri apkUri = manager.getUriForDownloadedFile(downloadId);
+                if (apkUri != null) {
+                    Intent installIntent = new Intent(Intent.ACTION_VIEW);
+                    installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                    installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(installIntent);
+                }
+            }
+        }
+    };
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try {
+            unregisterReceiver(onDownloadComplete);
+        } catch (Exception ignored) {}
+    }
+}
 
