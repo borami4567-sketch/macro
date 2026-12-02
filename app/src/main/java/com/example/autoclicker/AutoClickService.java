@@ -2,6 +2,7 @@ package com.example.autoclicker;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Path;
 import android.graphics.PathMeasure;
@@ -20,14 +21,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class AutoClickService extends AccessibilityService {
+    public static final String PREFS_NAME = "MacroPrefs";
     public static boolean isServiceArmed = false;
-    // 1: 1지점, 2: 2지점 번갈아, 3: 드래그 동선 따라 연속 클릭
     public static int macroMode = 1;
     public static AutoClickService instance = null;
 
-    // [추가] UI 슬라이더로 실시간 조절되는 설정값
-    public static int clicksPerSecond = 20;   // 초당 클릭 횟수 (기본 20회)
-    public static float pointSpacingPx = 50f; // 드래그 동선 지점 간격 (기본 50px)
+    public static int clicksPerSecond = 20;
+    public static float pointSpacingPx = 50f;
 
     private boolean isClicking = false;
     private float targetX1 = -1f, targetY1 = -1f;
@@ -48,9 +48,7 @@ public class AutoClickService extends AccessibilityService {
         public void run() {
             if (!isClicking || !isServiceArmed) return;
 
-            // 초당 클릭 횟수를 밀리초(ms) 간격으로 변환 (최소 10ms 보장)
             long intervalMs = Math.max(10L, 1000L / Math.max(1, clicksPerSecond));
-            // 클릭 유지 시간은 간격의 절반 이하로 설정 (빠른 연타 시 터치 씹힘 방지)
             long tapDurationMs = Math.min(30L, Math.max(10L, intervalMs / 2));
 
             if (macroMode == 1) {
@@ -82,6 +80,11 @@ public class AutoClickService extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         instance = this;
+        // [추가] 서비스 연결 시 저장된 설정 불러오기
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        macroMode = prefs.getInt("macroMode", 1);
+        clicksPerSecond = prefs.getInt("clicksPerSecond", 20);
+        pointSpacingPx = prefs.getFloat("pointSpacingPx", 50f);
     }
 
     @Override
