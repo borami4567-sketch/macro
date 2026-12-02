@@ -10,8 +10,17 @@ android {
         applicationId "com.example.autoclicker"
         minSdk 26
         targetSdk 34
-        versionCode 7
-        versionName "1.6"
+        versionCode 6
+        versionName "1.5"
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("macro.keystore")
+            storePassword "macro1234"
+            keyAlias "macrokey"
+            keyPassword "macro1234"
+        }
     }
 
     buildFeatures {
@@ -21,8 +30,13 @@ android {
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
         }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
