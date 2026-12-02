@@ -227,6 +227,7 @@ public class MainActivity extends Activity {
                 HttpURLConnection conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
+                conn.setRequestProperty("User-Agent", "AutoClicker-App");
                 conn.setConnectTimeout(5000);
 
                 if (conn.getResponseCode() == 200) {
