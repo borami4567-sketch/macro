@@ -21,9 +21,13 @@ import java.util.List;
 
 public class AutoClickService extends AccessibilityService {
     public static boolean isServiceArmed = false;
-    // 1: 1지점(초당 1회), 2: 2지점 번갈아(초당 20회), 3: 드래그 동선 따라 연속 클릭
+    // 1: 1지점, 2: 2지점 번갈아, 3: 드래그 동선 따라 연속 클릭
     public static int macroMode = 1;
     public static AutoClickService instance = null;
+
+    // [추가] UI 슬라이더로 실시간 조절되는 설정값
+    public static int clicksPerSecond = 20;   // 초당 클릭 횟수 (기본 20회)
+    public static float pointSpacingPx = 50f; // 드래그 동선 지점 간격 (기본 50px)
 
     private boolean isClicking = false;
     private float targetX1 = -1f, targetY1 = -1f;
@@ -31,12 +35,9 @@ public class AutoClickService extends AccessibilityService {
     private int pointStep = 0;
     private boolean clickFirstNext = true;
 
-    // [추가] 드래그 동선 좌표 리스트 및 관련 변수
     private Path drawPath = null;
     private final List<PointF> pathPoints = new ArrayList<>();
     private int currentPathIndex = 0;
-    private static final float POINT_SPACING_PX = 50f; // 클릭 지점 간격 (픽셀 단위, 작을수록 촘촘함)
-    private static final long PATH_CLICK_INTERVAL_MS = 50L; // 동선 클릭 속도 (50ms = 초당 20회)
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private View overlayView;
@@ -47,29 +48,32 @@ public class AutoClickService extends AccessibilityService {
         public void run() {
             if (!isClicking || !isServiceArmed) return;
 
+            // 초당 클릭 횟수를 밀리초(ms) 간격으로 변환 (최소 10ms 보장)
+            long intervalMs = Math.max(10L, 1000L / Math.max(1, clicksPerSecond));
+            // 클릭 유지 시간은 간격의 절반 이하로 설정 (빠른 연타 시 터치 씹힘 방지)
+            long tapDurationMs = Math.min(30L, Math.max(10L, intervalMs / 2));
+
             if (macroMode == 1) {
                 if (targetX1 < 0 || targetY1 < 0) return;
-                performTap(targetX1, targetY1, 50);
-                handler.postDelayed(this, 1000);
+                performTap(targetX1, targetY1, tapDurationMs);
+                handler.postDelayed(this, intervalMs);
             } else if (macroMode == 2) {
                 if (targetX1 < 0 || targetY1 < 0 || targetX2 < 0 || targetY2 < 0) return;
                 if (clickFirstNext) {
-                    performTap(targetX1, targetY1, 15);
+                    performTap(targetX1, targetY1, tapDurationMs);
                 } else {
-                    performTap(targetX2, targetY2, 15);
+                    performTap(targetX2, targetY2, tapDurationMs);
                 }
                 clickFirstNext = !clickFirstNext;
-                handler.postDelayed(this, 50);
+                handler.postDelayed(this, intervalMs);
             } else if (macroMode == 3) {
-                // [추가] 추출된 동선 좌표를 순서대로 클릭
                 if (pathPoints.isEmpty()) return;
 
                 PointF pt = pathPoints.get(currentPathIndex);
-                performTap(pt.x, pt.y, 15);
+                performTap(pt.x, pt.y, tapDurationMs);
 
-                // 다음 좌표로 이동 (끝에 도달하면 처음 0번으로 돌아감)
                 currentPathIndex = (currentPathIndex + 1) % pathPoints.size();
-                handler.postDelayed(this, PATH_CLICK_INTERVAL_MS);
+                handler.postDelayed(this, intervalMs);
             }
         }
     };
@@ -154,7 +158,6 @@ public class AutoClickService extends AccessibilityService {
                     return true;
                 }
             } else if (macroMode == 3) {
-                // [추가] 드래그 경로를 그린 후 일정 간격의 클릭 좌표로 변환
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
                         drawPath = new Path();
@@ -195,27 +198,24 @@ public class AutoClickService extends AccessibilityService {
         }
     }
 
-    // [추가] PathMeasure를 이용해 드래그 선 위의 좌표를 일정 간격으로 추출
     private void extractPointsFromPath(Path path) {
         pathPoints.clear();
         PathMeasure pm = new PathMeasure(path, false);
         float length = pm.getLength();
         float[] pos = new float[2];
 
-        // 드래그 길이가 매우 짧아도 최소 시작점 1개는 추가
         if (length == 0f) {
             pm.getPosTan(0f, pos, null);
             pathPoints.add(new PointF(pos[0], pos[1]));
             return;
         }
 
-        // 0부터 전체 길이까지 POINT_SPACING_PX(50px) 간격으로 좌표 추출
-        for (float distance = 0f; distance <= length; distance += POINT_SPACING_PX) {
+        float spacing = Math.max(10f, pointSpacingPx);
+        for (float distance = 0f; distance <= length; distance += spacing) {
             pm.getPosTan(distance, pos, null);
             pathPoints.add(new PointF(pos[0], pos[1]));
         }
 
-        // 마지막 끝점 좌표가 빠지지 않도록 추가
         pm.getPosTan(length, pos, null);
         pathPoints.add(new PointF(pos[0], pos[1]));
     }
@@ -233,7 +233,7 @@ public class AutoClickService extends AccessibilityService {
         isClicking = true;
         clickFirstNext = true;
         currentPathIndex = 0;
-        Toast.makeText(this, "동선 반복 클릭 시작 (볼륨 올리기로 중지)", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "매크로 시작 (초당 " + clicksPerSecond + "회 / 볼륨 올리기로 중지)", Toast.LENGTH_SHORT).show();
         handler.post(clickRunnable);
     }
 
