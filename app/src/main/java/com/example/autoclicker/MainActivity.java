@@ -315,6 +315,8 @@ return;
 }
 }
 Toast.makeText(this, "업데이트 파일 다운로드 시작...", Toast.LENGTH_SHORT).show();
+java.io.File oldFile = new java.io.File(Environment.getExternalStoragePublicDir(Environment.DIRECTORY_DOWNLOADS), "macro_update.apk");
+if (oldFile.exists()) oldFile.delete();    
 DownloadManager.Request request = new DownloadManager.Request(Uri.parse(apkUrl));
 request.setTitle("매크로 앱 업데이트 다운로드");
 request.setDescription("새 버전을 다운로드하는 중입니다...");
