@@ -11,6 +11,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -44,6 +45,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // [추가] 앱 실행 시 저장된 설정값 불러오기
+        SharedPreferences prefs = getSharedPreferences(AutoClickService.PREFS_NAME, MODE_PRIVATE);
+        AutoClickService.macroMode = prefs.getInt("macroMode", 1);
+        AutoClickService.clicksPerSecond = prefs.getInt("clicksPerSecond", 20);
+        AutoClickService.pointSpacingPx = prefs.getFloat("pointSpacingPx", 50f);
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
@@ -56,7 +63,7 @@ public class MainActivity extends Activity {
         layout.setPadding(60, 70, 60, 70);
 
         TextView guide = new TextView(this);
-        guide.setText("1. 최초 1회 아래 권한들을 허용해 주세요.\n2. 사용할 매크로 모드와 속도·간격을 조절하세요.\n3. [대기 모드 켜기] 후 볼륨 내리기로 시작, 볼륨 올리기로 중지합니다.\n");
+        guide.setText("1. 최초 1회 아래 권한들을 허용해 주세요.\n2. 사용할 매크로 모드와 속도·간격을 조절하세요 (자동 저장).\n3. [대기 모드 켜기] 후 볼륨 내리기로 시작, 볼륨 올리기로 중지합니다.\n");
         guide.setTextSize(14f);
         layout.addView(guide);
 
@@ -95,7 +102,7 @@ public class MainActivity extends Activity {
             rbMode1.setChecked(true);
         }
 
-        // 2. [추가] 클릭 속도 조절 슬라이더 (1 ~ 50회/초)
+        // 2. 클릭 속도 조절 슬라이더 (1 ~ 50회/초)
         TextView tvSpeed = new TextView(this);
         tvSpeed.setText("\n⚡ 클릭 속도: 초당 " + AutoClickService.clicksPerSecond + "회 (" + (1000 / AutoClickService.clicksPerSecond) + "ms 간격)");
         tvSpeed.setTextSize(15f);
@@ -103,7 +110,7 @@ public class MainActivity extends Activity {
         layout.addView(tvSpeed);
 
         SeekBar sbSpeed = new SeekBar(this);
-        sbSpeed.setMax(49); // 0 ~ 49 -> 실제값 1 ~ 50
+        sbSpeed.setMax(49);
         sbSpeed.setProgress(Math.max(0, AutoClickService.clicksPerSecond - 1));
         sbSpeed.setPadding(0, 15, 0, 25);
         sbSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -112,20 +119,22 @@ public class MainActivity extends Activity {
                 int cps = progress + 1;
                 AutoClickService.clicksPerSecond = cps;
                 tvSpeed.setText("\n⚡ 클릭 속도: 초당 " + cps + "회 (" + (1000 / cps) + "ms 간격)");
+                // [추가] 속도 변경 즉시 저장
+                prefs.edit().putInt("clicksPerSecond", cps).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         layout.addView(sbSpeed);
 
-        // 3. [추가] 지점 간격 조절 슬라이더 (10px ~ 150px, 5px 단위)
+        // 3. 지점 간격 조절 슬라이더 (10px ~ 150px, 5px 단위)
         TextView tvSpacing = new TextView(this);
         tvSpacing.setText("📏 드래그 지점 간격 (모드 3): " + (int) AutoClickService.pointSpacingPx + "px");
         tvSpacing.setTextSize(15f);
         layout.addView(tvSpacing);
 
         SeekBar sbSpacing = new SeekBar(this);
-        sbSpacing.setMax(28); // 0 ~ 28 -> 10 + (progress * 5) = 10 ~ 150px
+        sbSpacing.setMax(28);
         sbSpacing.setProgress(Math.max(0, ((int) AutoClickService.pointSpacingPx - 10) / 5));
         sbSpacing.setPadding(0, 15, 0, 30);
         sbSpacing.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -134,32 +143,25 @@ public class MainActivity extends Activity {
                 int spacing = 10 + (progress * 5);
                 AutoClickService.pointSpacingPx = (float) spacing;
                 tvSpacing.setText("📏 드래그 지점 간격 (모드 3): " + spacing + "px");
+                // [추가] 간격 변경 즉시 저장
+                prefs.edit().putFloat("pointSpacingPx", (float) spacing).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         layout.addView(sbSpacing);
 
-        // 모드 변경 시 기본 추천 속도로 자동 맞춤 (원하면 이후 슬라이더로 재조절 가능)
+        // 모드 변경 시 선택된 모드 저장 (기존에 맞춰둔 속도는 그대로 유지)
         radioGroup.setOnCheckedChangeListener((group, checkedId) -> {
             AutoClickService.macroMode = checkedId;
+            prefs.edit().putInt("macroMode", checkedId).apply();
             if (AutoClickService.instance != null) {
                 AutoClickService.instance.forceStopAll();
             }
             String msg;
-            if (checkedId == 1) {
-                AutoClickService.clicksPerSecond = 1;
-                sbSpeed.setProgress(0);
-                msg = "모드 1 선택됨 (기본 초당 1회)";
-            } else if (checkedId == 2) {
-                AutoClickService.clicksPerSecond = 20;
-                sbSpeed.setProgress(19);
-                msg = "모드 2 선택됨 (기본 초당 20회)";
-            } else {
-                AutoClickService.clicksPerSecond = 20;
-                sbSpeed.setProgress(19);
-                msg = "모드 3 선택됨 (기본 초당 20회)";
-            }
+            if (checkedId == 1) msg = "모드 1 선택됨 (1지점 반복)";
+            else if (checkedId == 2) msg = "모드 2 선택됨 (2지점 번갈아)";
+            else msg = "모드 3 선택됨 (드래그 동선 클릭)";
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
         });
 
@@ -236,14 +238,13 @@ public class MainActivity extends Activity {
                     String line;
                     while ((line = reader.readLine()) != null) sb.append(line);
                     reader.close();
-
-                    JSONObject release = new JSONObject(sb.toString());
-                    String tagName = release.optString("tag_name", "");
-                    String body = release.optString("body", "");
-
-                    int remoteVersionCode = 0;
-                    for (String bLine : body.split("\n")) {
-                        if (bLine.trim().startsWith("VERSION_CODE:")) {
+                    
+JSONObject release = new JSONObject(sb.toString());
+String tagName = release.optString("tag_name", "");
+String body = release.optString("body", "");
+int remoteVersionCode = 0;
+for (String bLine : body.split("\n")) {
+if (bLine.trim().startsWith("VERSION_CODE:")) {
 remoteVersionCode = Integer.parseInt(bLine.trim().split(":")[1].trim());
 }
 }
