@@ -239,7 +239,8 @@ public class MainActivity extends Activity {
                     while ((line = reader.readLine()) != null) sb.append(line);
                     reader.close();
                     
-JSONObject release = new JSONObject(sb.toString());
+JSONArray releases = new JSONArray(sb.toString());
+JSONObject release = releases.getJSONObject(0);
 String tagName = release.optString("tag_name", "");
 String body = release.optString("body", "");
 int remoteVersionCode = 0;
