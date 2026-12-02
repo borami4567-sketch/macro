@@ -44,10 +44,20 @@ public class MainActivity extends Activity {
         rbMode2.setText("모드 2: 2개 지점 번갈아 / 초당 20회 클릭");
         rbMode2.setTextSize(15f);
 
+        // [추가] 모드 3 라디오 버튼
+        RadioButton rbMode3 = new RadioButton(this);
+        rbMode3.setId(3);
+        rbMode3.setText("모드 3: 드래그 동선 따라 연속 클릭 / 초당 20회");
+        rbMode3.setTextSize(15f);
+
         radioGroup.addView(rbMode1);
         radioGroup.addView(rbMode2);
+        radioGroup.addView(rbMode3); // 그룹에 추가
 
-        if (AutoClickService.macroMode == 2) {
+        // 현재 설정된 모드에 맞게 체크 표시
+        if (AutoClickService.macroMode == 3) {
+            rbMode3.setChecked(true);
+        } else if (AutoClickService.macroMode == 2) {
             rbMode2.setChecked(true);
         } else {
             rbMode1.setChecked(true);
@@ -58,7 +68,16 @@ public class MainActivity extends Activity {
             if (AutoClickService.instance != null) {
                 AutoClickService.instance.forceStopAll();
             }
-            Toast.makeText(this, checkedId == 1 ? "모드 1 선택됨 (1지점 / 초당 1회)" : "모드 2 선택됨 (2지점 / 초당 20회)", Toast.LENGTH_SHORT).show();
+
+            String msg;
+            if (checkedId == 1) {
+                msg = "모드 1 선택됨 (1지점 / 초당 1회)";
+            } else if (checkedId == 2) {
+                msg = "모드 2 선택됨 (2지점 / 초당 20회)";
+            } else {
+                msg = "모드 3 선택됨 (드래그 동선 따라 클릭)";
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
         });
         layout.addView(radioGroup);
 
